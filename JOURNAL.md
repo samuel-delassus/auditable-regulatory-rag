@@ -100,3 +100,20 @@ One entry per work session.
 - Chunking, embeddings and storage in PostgreSQL + pgvector.
 - Evaluation idea: the PCCP guidance (2024) says the QMSR "will take
   effect" in 2026, now outdated: test that answers rely on the regulation.
+
+
+## 2026-11-29 — Chunking
+
+**Done**
+- `scripts/chunk.py`: 310 sections -> 1002 chunks (187 sections split),
+  max_chars=1500, overlap=1 paragraph. No paragraph lost.
+
+**Decisions**
+- Split at paragraph boundaries; over-long paragraphs split at sentences.
+- One paragraph of overlap between chunks of the same section.
+- Each chunk has `text` (for citations) and `embed_text` (title and
+  heading path + text, for retrieval).
+- Page numbers are the section's, not the chunk's (known limitation).
+
+**Working with AI assistants**
+- Chunking script provided by Claude (chat); I reviewed and ran it.
