@@ -117,3 +117,47 @@ One entry per work session.
 
 **Working with AI assistants**
 - Chunking script provided by Claude (chat); I reviewed and ran it.
+
+## 2026-11-29 to 2026-11-30 — Database, embeddings and search
+
+**Done**
+- PostgreSQL + pgvector in Docker Compose (image pinned by digest,
+  named volume, localhost only, credentials in `.env`).
+- Schema in `db/schema.sql`: `documents`, `chunks`, `embedding_models`,
+  `embeddings`.
+- `scripts/embed.py`: 1002 chunks embedded with BAAI/bge-base-en-v1.5
+  (MIT, 768 dims, 512 tokens) on the GPU in about 20-30 s, loaded in
+  one transaction.
+- `scripts/search.py`: exact cosine search, top k with score, location
+  and doc_type/status.
+
+**Decisions**
+- Embeddings in a separate table keyed by (chunk_id, model), vector
+  size per model, so several models can be compared later.
+- Model pinned to its Hugging Face commit, stored with each embedding.
+- Query prefix from the model card on by default; `--no-prefix` kept
+  for comparison.
+- Rerun = upsert on primary keys + deletion of chunks no longer in
+  `chunks.jsonl`, in the same transaction.
+- `issue_date` stored as text (partial dates allowed); doc_type/status
+  constrained to binding (regulation) vs. non-binding (guidance, draft).
+- No vector index: exact search is fast enough for ~1000 chunks.
+
+**Problems**
+- One chunk is over 512 tokens and gets truncated
+  (`guid-ai-lifecycle-draft#Appendix F#11`, a table, 573 tokens).
+  Kept for the chunk-size experiments (token-based limit).
+- "Are surgeon's gloves subject to design controls?" fails: the answer
+  (§820.10(c), table 1) ranks 44 (28 without prefix). Partly vocabulary
+  mismatch: the QMSR says "Design and Development, Clause 7.3", not
+  "design controls" (older QSR wording). Kept as a test case.
+
+**Working with AI assistants**
+- Claude Code built the database, embedding and search scripts from my
+  spec; I reviewed the plan and the results.
+
+**Next**
+- Hybrid search (keyword + vector) and reranking, tested on the gloves
+  question.
+- Chunk-size experiments with a token-based limit.
+- Compare embedding models (Octen/Octen-Embedding-0.6B, 1024 dims).
