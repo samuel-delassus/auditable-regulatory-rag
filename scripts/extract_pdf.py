@@ -56,7 +56,9 @@ BULLET = re.compile(r"^(?:[•·▪●◦○■□\-–]|o(?=\s+[A-Z]))\s")  # "
 PUA_BULLETS = str.maketrans({"": "•", "": "▪", "": "□", "": "➢",
                              "": "✓", "": "❖"})
 SENTENCE_END = re.compile(r"[.:;!?)\]]$")
-FOOTNOTE_MARK = re.compile(r"\[\d+\]")
+# Footnote marks are written [fn12], not [12], so they cannot be confused with
+# the [n] excerpt citations of the answer prompt.
+FOOTNOTE_MARK = re.compile(r"\[fn\d+\]")
 # "pre- and post-market"; a whole word, so a URL ending "development-" + "and-use..." joins
 SUSPENDED_HYPHEN = re.compile(r"^(?:and/or|and|or|nor|to)(?=[\s,]|$)")
 ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8,
@@ -145,7 +147,7 @@ def _is_superscript(w: dict, words: list[dict]) -> bool:
 
 
 def make_line(page_no: int, words: list[dict]) -> dict:
-    """Build a line: text (superscript digits as [n]), size, style."""
+    """Build a line: text (superscript digits as [fn<n>]), size, style."""
     size = weighted_mode((round(w["size"], 1), len(w["text"])) for w in words)
     main = [w for w in words if abs(w["size"] - size) < 0.5]
     main_bottom = max(w["bottom"] for w in main)
@@ -156,7 +158,7 @@ def make_line(page_no: int, words: list[dict]) -> dict:
         sup = w["size"] < 0.85 * size and w["bottom"] < main_bottom - 1
         t = w["text"].replace("­", "-").translate(PUA_BULLETS)  # soft hyphen, bullets
         if sup and re.fullmatch(r"\d+(,\d+)*,?", t):
-            t = "".join(f"[{n}]" for n in t.strip(",").split(","))  # "14,15" -> "[14][15]"
+            t = "".join(f"[fn{n}]" for n in t.strip(",").split(","))  # "14,15" -> "[fn14][fn15]"
             if prev is None:
                 first_is_marker = True
                 t += " "
@@ -365,7 +367,7 @@ def split_footnotes(pages, heights, body_pages, body_size) -> dict[int, list[dic
                 zone = zone[k:]
         notes = []
         for line in zone:
-            m = re.match(r"^\[(\d+)\] ?(.*)$", line["text"]) if line["starts_with_marker"] else None
+            m = re.match(r"^\[fn(\d+)\] ?(.*)$", line["text"]) if line["starts_with_marker"] else None
             if m:
                 last_note = {"n": int(m[1]), "page": i + 1, "lines": [m[2]]}
                 notes.append(last_note)
@@ -630,7 +632,7 @@ def extract_pdf(doc_id: str, pdf_path: Path, source_sha256: str) -> tuple[list[d
             p = raw_sections[p]["parent"]
         s["subpart"] = " > ".join(reversed(path))
 
-    # Footnotes: attach each note to the section that cites [n].
+    # Footnotes: attach each note to the section that cites [fn<n>].
     for s in raw_sections:
         s["paras"] = paragraphs(s["items"], body_size, vocab, stats)
         s["notes"] = []
@@ -639,8 +641,8 @@ def extract_pdf(doc_id: str, pdf_path: Path, source_sha256: str) -> tuple[list[d
     for page_no in sorted(notes_by_page):
         for note in notes_by_page[page_no]:
             n_notes += 1
-            marker = f"[{note['n']}]"
-            # Latest section citing [n] that starts on or before the note's page
+            marker = f"[fn{note['n']}]"
+            # Latest section citing [fn<n>] that starts on or before the note's page
             # (numbering can restart, e.g. in a reproduced appendix).
             target = next((s for s in reversed(raw_sections)
                            if s["page_start"] and s["page_start"] <= page_no

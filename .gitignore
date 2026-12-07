@@ -222,3 +222,4 @@ data/raw/
 .env
 data/sections/
 data/chunks.jsonl
+logs/

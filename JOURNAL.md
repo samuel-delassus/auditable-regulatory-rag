@@ -161,3 +161,51 @@ One entry per work session.
   question.
 - Chunk-size experiments with a token-based limit.
 - Compare embedding models (Octen/Octen-Embedding-0.6B, 1024 dims).
+
+
+## 2026-11-30 — Answer generation and footnote markers
+
+**Done**
+- `scripts/ask.py`: retrieves the top 5 chunks, fills `prompts/answer_v1.md`,
+  calls Claude and prints a cited answer with a source list.
+- Each call logged to `logs/llm_calls.jsonl` (not versioned): prompt
+  version and hashes, model, chunk_ids with scores, tokens, cost,
+  latency, request ID, answer, warnings.
+- Citation check: every [n] in the answer must refer to a provided
+  excerpt.
+- Tested on 4 questions (~$0.09): Part 11 and assurance record answered
+  with citations; gloves and EU MDR -> "I don't know".
+- Footnote markers renamed at extraction: [27] -> [fn27], in the text and
+  in the footnote list. Extraction, checker (11/11 OK), chunking
+  (1004 chunks) and embeddings rerun.
+
+**Decisions**
+- Claude Opus 5.5 (`claude-opus-5-5`, $4/$20 per MTok), effort medium,
+  max_tokens 8000, all pinned. Cost about $0.01-0.03 per question.
+- No temperature: removed from the API (version 2026-10-21).
+  Reproducibility comes from pinning and logging, not sampling.
+- No refusal fallback: a refusal, a truncated answer or an answer from
+  another model fails visibly and is logged.
+- `search.py` exposes `retrieve()`, reused by `ask.py`.
+
+**Problems**
+- Citation check flagged "[27]" on the assurance question: a footnote
+  marker from the source, not a hallucination. 444 of 1002 chunks had
+  [n] footnote markers that collided with excerpt numbers. Fixed by the
+  [fnN] renaming; the warning is gone.
+- After the renaming, all 310 sections are identical except for the
+  marks. The extra characters shifted chunk boundaries in 31 chunks and
+  added 2 chunks. Search top 5 unchanged for the 3 test questions (only
+  near-tied chunks swapped).
+- The gloves question still fails at retrieval (answer chunk now rank
+  45); the model correctly says "I don't know".
+
+**Working with AI assistants**
+- Claude Code built `ask.py` from my spec and found the footnote
+  collision through the citation check; I chose the fix (rename at
+  extraction) and reviewed the plan and the results.
+
+**Next**
+- Evaluation set with expected sources, run with `ask.py`.
+- Hybrid search and reranking (gloves question).
+- Chunk-size experiments with a token-based limit.
